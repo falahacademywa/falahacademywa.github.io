@@ -11,6 +11,7 @@ import { StudentFormDialog, consentBadge, formStatus, allergySummary, medicalSum
 import type { FormKind, MedicalRow, ConsentRow } from "../../components/StudentForms";
 import SecureImg from "../../components/SecureImg";
 import FormChanges from "../../components/FormChanges";
+import AdmissionPackage from "../../components/AdmissionPackage";
 
 interface AttRow { date: string; status: "present" | "late" | "absent" }
 interface FeeInfo { total_amount: number; billing_frequency: string; start_date: string | null; payments: { payment_date: string; period_month: string | null; amount: number; payment_method: string }[] }
@@ -408,6 +409,9 @@ export default function StudentProfile() {
           ))}
         </div>
       )}
+
+      {/* one-click onboarding after Accept -> Enroll: login, welcome package, task, Gmail draft (phase 53) */}
+      <AdmissionPackage studentId={s.id} />
 
       {/* what a parent changed in the forms since the last review (phase 50) */}
       {can("health") && (

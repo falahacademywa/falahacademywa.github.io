@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase, configMissing } from "../../lib/supabase";
 import { usDate, usPhone, ageYears } from "../../lib/format";
 import { monthStr } from "../../lib/dates";
+import { useAuth } from "../../lib/auth";
 
 // `details` is the free-form block the website admission form sends
 // (js/popup.js): address, mother + phone, emergency contact, etc.
@@ -99,6 +100,7 @@ const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "").sl
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
 export default function Admissions() {
+  const { profile } = useAuth();   // staff with Admissions edit may accept too; the Gmail draft always goes to the Principal
   const [rows, setRows] = useState<Applicant[]>([]);
   const [grades, setGrades] = useState<{ id: number; name: string }[]>([]);
   const [guardians, setGuardians] = useState<GuardianRow[]>([]);
@@ -108,6 +110,10 @@ export default function Admissions() {
   // Monthly fee typed on each applicant card before Accept → Enroll ($300 default;
   // $200 when an enrolled sibling is detected — two children pay $500 together; 0 = no fee).
   const [fees, setFees] = useState<Record<string, string>>({});
+  // Phase 53: Accept -> Enroll also onboards (login, welcome package, office task, Gmail draft), so it
+  // needs the first day; fees start that month, or the next one when the first day is after the 15th.
+  const [firstDays, setFirstDays] = useState<Record<string, string>>({});
+  const [feeStarts, setFeeStarts] = useState<Record<string, string>>({});
 
   async function load() {
     if (configMissing) return;
@@ -150,6 +156,14 @@ export default function Admissions() {
     };
   }, [guardians]);
   const feeFor = (a: Applicant) => fees[a.id] ?? (siblingsFor(a).some((s) => s.fee && s.fee.amount > 0) ? "200" : "300");
+  const feeStartFor = (a: Applicant) => {
+    if (feeStarts[a.id]) return feeStarts[a.id];
+    const fd = firstDays[a.id];
+    if (!fd) return monthStr();
+    const d = new Date(fd + "T12:00:00");
+    if (d.getDate() > 15) d.setMonth(d.getMonth() + 1, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
 
   async function setStatus(a: Applicant, status: string) {
     setMsg(null);
@@ -160,12 +174,19 @@ export default function Admissions() {
       if (!a.applied_grade_id) return setMsg("Choose the recommended grade before accepting.");
       const fee = Number(feeFor(a));
       if (!Number.isFinite(fee) || fee < 0) return setMsg("Monthly fee must be a number, 0 or more.");
-      const { data, error } = await supabase.rpc("accept_applicant", { p_applicant: a.id, p_monthly_fee: fee });
-      if (error) return setMsg("Accept failed: " + error.message);
-      const r = (data ?? {}) as { student_no?: number; grade?: string; school_year?: string; monthly_fee?: number; already_accepted?: boolean };
+      const firstDay = firstDays[a.id];
+      if (!firstDay) return setMsg("Pick the student's first day before accepting (it goes in the welcome letter).");
+      const { data, error } = await supabase.rpc("accept_and_onboard", {
+        p_applicant: a.id, p_monthly_fee: fee, p_first_day: firstDay, p_fee_start: feeStartFor(a) + "-01" });
+      if (error) return setMsg("Accept failed: " + error.message + (error.message.includes("accept_and_onboard") ? " (run platform_schema_phase53.sql)" : ""));
+      const r = (data ?? {}) as { student_no?: number; grade?: string; school_year?: string; monthly_fee?: number; already_accepted?: boolean; whatsapp_task?: string };
       setMsg(r.already_accepted
         ? `${a.first_name} ${a.last_name} was already accepted (student #${r.student_no}).`
-        : `${a.first_name} ${a.last_name} accepted — student #${r.student_no} enrolled in ${r.grade} for ${r.school_year} with a $${Number(r.monthly_fee ?? fee).toFixed(0)}/month fee plan.`);
+        : `${a.first_name} ${a.last_name} accepted — student #${r.student_no} enrolled in ${r.grade} for ${r.school_year} with a $${Number(r.monthly_fee ?? fee).toFixed(0)}/month fee plan from ${new Date(feeStartFor(a) + "-15").toLocaleDateString("en-US", { month: "long", year: "numeric" })}. ` +
+          (r.whatsapp_task ? `Office task #${r.whatsapp_task} (add the parents to the WhatsApp groups) is made. ` : "") +
+          (profile?.role === "admin"
+            ? "The parent's login, the welcome package and the package task are being made now: you get an alert when the package is ready and another when the Gmail draft to the parent is waiting for you (about 10–20 minutes). Nothing is sent to the family."
+            : "The parent's login, the welcome package and the package task are being made now (about 10 minutes): the package task comes to the office, and the Principal gets the e-mail to the family as a draft to check and send. Nothing is sent to the family automatically."));
     } else {
       const { error } = await supabase.from("applicants").update({ status }).eq("id", a.id);
       if (error) return setMsg("Update failed: " + error.message);
@@ -260,6 +281,20 @@ export default function Admissions() {
                       <span className="text-royal">family rate — $200 suggested</span>
                     )}
                   </label>
+                )}
+                {a.status !== "accepted" && (
+                  <>
+                    <label className="flex items-center gap-2 text-xs text-gray-500" title="Printed in the welcome letter and the Gmail draft">
+                      First day:
+                      <input type="date" value={firstDays[a.id] ?? ""} onChange={(e) => setFirstDays({ ...firstDays, [a.id]: e.target.value })}
+                        className={`rounded border px-2 py-1 text-sm ${firstDays[a.id] ? "border-gray-300" : "border-amber-400 bg-amber-50"}`} />
+                    </label>
+                    <label className="flex items-center gap-2 text-xs text-gray-500" title="The first month on the fee plan (after the 15th: the next month)">
+                      Fees start:
+                      <input type="month" value={feeStartFor(a)} onChange={(e) => setFeeStarts({ ...feeStarts, [a.id]: e.target.value })}
+                        className="rounded border border-gray-300 px-2 py-1 text-sm" />
+                    </label>
+                  </>
                 )}
                 <div className="ml-auto flex gap-2">
                   <button onClick={() => setOpen(a)}

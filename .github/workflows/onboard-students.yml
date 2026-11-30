@@ -1,0 +1,56 @@
+name: Onboard new students
+
+# Phase 53 (President 2026-11-30): one click on Admin -> Admissions -> Accept -> Enroll queues the student;
+# this job then makes the parent's portal login, the welcome package and the office task
+# (scripts/onboard.py). It never e-mails anyone: the school Gmail script turns the package into a
+# DRAFT for the President to check and send. The log shows student numbers only.
+# Repo secrets: PLATFORM_SUPABASE_URL, PLATFORM_SUPABASE_SERVICE_KEY (already used by the other jobs).
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onboard-students
+  cancel-in-progress: false
+
+jobs:
+  onboard:
+    # Dev never runs on a timer (President 2026-11-10): in falahacademywa-dev only a manual run does anything.
+    if: github.event_name == 'workflow_dispatch' || github.repository != 'falahacademywa/falahacademywa-dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Anything queued?
+        id: check
+        run: |
+          URL="${{ secrets.PLATFORM_SUPABASE_URL }}"; KEY="${{ secrets.PLATFORM_SUPABASE_SERVICE_KEY }}"
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Supabase secrets not set - skipping."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          n=$(curl -sf "$URL/rest/v1/onboarding?select=id&or=(status.eq.queued,status.eq.working)&limit=1" \
+                -H "apikey: $KEY" -H "Authorization: Bearer $KEY" | tr -cd '{' | wc -c)
+          echo "queued: $n"
+          if [ "$n" -gt 0 ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "go=no" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.go == 'yes'
+        with:
+          sparse-checkout: scripts
+
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.go == 'yes'
+        with:
+          python-version: "3.12"
+
+      - name: Make logins, packages and tasks
+        if: steps.check.outputs.go == 'yes'
+        env:
+          SUPABASE_URL: ${{ secrets.PLATFORM_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.PLATFORM_SUPABASE_SERVICE_KEY }}
+        run: |
+          sudo apt-get install -y -q fonts-dejavu-core > /dev/null
+          pip install -q reportlab pymupdf pypdf "qrcode[pil]" pillow
+          python scripts/onboard.py
