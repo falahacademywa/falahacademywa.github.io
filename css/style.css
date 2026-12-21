@@ -66,6 +66,12 @@ p { line-height: 1.8; }
   transition: opacity 0.2s;
 }
 #announcement-banner .banner-close:hover { opacity: 1; }
+/* urgent notice (js/main.js urgentNotice): red, not a link */
+#announcement-banner.urgent { background: #b91c1c; color: #fff; font-weight: 600; cursor: default; }
+#announcement-banner.urgent:hover { background: #b91c1c; }
+#announcement-banner.urgent .banner-arrow { display: none; }
+#announcement-banner.urgent .banner-close { color: #fff; }
+.rotator-slide.rotator-urgent .countdown-title { color: #fca5a5; }
 
 /* ---- NAVBAR ---- */
 .navbar {

@@ -57,6 +57,18 @@ function initAyaat() {
   }, 5000);
 }
 
+// ---- URGENT NOTICE (President 2026-12-20: weather closure) ----
+// Shown in the top banner on every page and as the first, fixed slide of the home page news
+// carousel until `until`; after that the site goes back to normal by itself (visitor's clock).
+const urgentNotice = {
+  until: new Date('2026-12-22T00:00:00-08:00'),   // Tuesday 12:00 AM Pacific = first moment it is gone
+  banner: '⚠️ URGENT: School is closed Monday, December 21 due to weather. Classes resume Tuesday, December 22.',
+  slide: { icon: '⚠️', title: 'School Closed Monday, December 21',
+    text: 'Due to the weather, Falah Academy will be closed on Monday, December 21. School resumes on Tuesday, December 22. Please stay safe and warm.',
+    href: 'platform/', cta: 'Family Portal →' },
+};
+function urgentActive() { return !!urgentNotice && new Date() < urgentNotice.until; }
+
 // ---- ANNOUNCEMENT BANNER ----
 const announcementConfig = {
   text: "Admissions Open for Academic Year 2026–2027 — Limited Seats Available!",
@@ -71,14 +83,20 @@ function initBanner() {
     banner.classList.add('hidden');
     return;
   }
+  const urgent = urgentActive();
+  const link = urgent ? '' : announcementConfig.link;
   const textEl = banner.querySelector('.banner-text');
-  if (textEl) textEl.textContent = announcementConfig.text;
+  if (textEl) textEl.textContent = urgent ? urgentNotice.banner : announcementConfig.text;
+  if (urgent) {
+    banner.classList.add('urgent');           // red, not a link (the arrow is hidden)
+    banner.setAttribute('role', 'alert');
+  }
   banner.addEventListener('click', function(e) {
     if (e.target.classList.contains('banner-close')) {
       banner.classList.add('hidden');
       return;
     }
-    if (announcementConfig.link) window.location.href = announcementConfig.link;
+    if (link) window.location.href = link;
   });
 }
 
@@ -202,11 +220,14 @@ const SESSION_SLIDES = [
     href: 'volunteer.html', cta: 'Volunteer With Us →' },
 ];
 function initRotator(container) {
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // an urgent notice goes first and the carousel stays on it (the dots still show the others)
+  const urgent = urgentActive();
+  const SLIDES = urgent ? [urgentNotice.slide, ...SESSION_SLIDES] : SESSION_SLIDES;
+  const reduce = urgent || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   container.innerHTML = `
     <div class="rotator" aria-roledescription="carousel" aria-label="School news">
-      ${SESSION_SLIDES.map((s, i) => `
-        <div class="rotator-slide${i === 0 ? ' active' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${SESSION_SLIDES.length}"${i === 0 ? '' : ' aria-hidden="true"'}>
+      ${SLIDES.map((s, i) => `
+        <div class="rotator-slide${i === 0 ? ' active' : ''}${urgent && i === 0 ? ' rotator-urgent' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${SLIDES.length}"${i === 0 ? '' : ' aria-hidden="true"'}>
           <div class="countdown-icon">${s.icon}</div>
           <h2 class="countdown-title">${s.title}</h2>
           <p class="countdown-subtitle rotator-text">${s.text}</p>
@@ -214,7 +235,7 @@ function initRotator(container) {
         </div>`).join('')}
     </div>
     <div class="rotator-dots" role="tablist" aria-label="Choose a message">
-      ${SESSION_SLIDES.map((s, i) => `<button class="rotator-dot${i === 0 ? ' active' : ''}" role="tab" aria-selected="${i === 0}" aria-label="${s.title}"></button>`).join('')}
+      ${SLIDES.map((s, i) => `<button class="rotator-dot${i === 0 ? ' active' : ''}" role="tab" aria-selected="${i === 0}" aria-label="${s.title}"></button>`).join('')}
     </div>`;
   const slides = container.querySelectorAll('.rotator-slide');
   const dots = container.querySelectorAll('.rotator-dot');
