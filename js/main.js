@@ -57,14 +57,15 @@ function initAyaat() {
   }, 5000);
 }
 
-// ---- URGENT NOTICE (President 2026-12-20: weather closure) ----
+// ---- URGENT NOTICE (President 2026-12-21: winter break starts early because of snow) ----
 // Shown in the top banner on every page and as the first, fixed slide of the home page news
 // carousel until `until`; after that the site goes back to normal by itself (visitor's clock).
+// (2026-12-20 it carried the weather closure of Monday Dec 21.)
 const urgentNotice = {
-  until: new Date('2026-12-22T00:00:00-08:00'),   // Tuesday 12:00 AM Pacific = first moment it is gone
-  banner: '⚠️ URGENT: School is closed Monday, December 21 due to weather. Classes resume Tuesday, December 22.',
-  slide: { icon: '⚠️', title: 'School Closed Monday, December 21',
-    text: 'Due to the weather, Falah Academy will be closed on Monday, December 21. School resumes on Tuesday, December 22. Please stay safe and warm.',
+  until: new Date('2027-01-05T00:00:00-08:00'),   // shown through Monday Jan 4 (first day back), gone from Tuesday Jan 5
+  banner: '❄️ URGENT: Winter break starts early due to snow. School is closed from Monday, December 21. Classes resume Monday, January 4.',
+  slide: { icon: '❄️', title: 'Winter Break Starts Early',
+    text: 'Due to snow, winter break begins early. School is closed from Monday, December 21, and classes resume on Monday, January 4, 2027. Please stay safe and warm.',
     href: 'platform/', cta: 'Family Portal →' },
 };
 function urgentActive() { return !!urgentNotice && new Date() < urgentNotice.until; }
