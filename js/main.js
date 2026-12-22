@@ -62,7 +62,7 @@ function initAyaat() {
 // carousel until `until`; after that the site goes back to normal by itself (visitor's clock).
 // (2026-12-20 it carried the weather closure of Monday Dec 21.)
 const urgentNotice = {
-  until: new Date('2027-01-05T00:00:00-08:00'),   // shown through Monday Jan 4 (first day back), gone from Tuesday Jan 5
+  until: new Date('2027-01-04T00:00:00-08:00'),   // gone on Monday Jan 4 (school resumes that day), 12:00 AM Pacific
   banner: '❄️ URGENT: Winter break starts early due to snow. School is closed from Monday, December 21. Classes resume Monday, January 4.',
   slide: { icon: '❄️', title: 'Winter Break Starts Early',
     text: 'Due to snow, winter break begins early. School is closed from Monday, December 21, and classes resume on Monday, January 4, 2027. Please stay safe and warm.',
